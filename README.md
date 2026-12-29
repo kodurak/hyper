@@ -22,7 +22,7 @@ factorial zoo and prime counting — all computed in `long double` with continuo
 | `prime.h`         | Prime counting, sieves, nth prime, Euler phi, Mersenne primes (needs `PRIME_IMPLEMENTATION` in one TU) |
 | `main.c`          | Small demo exercising all three headers                                  |
 | `test.c`          | Merged regression tests (113 checks)                                     |
-| `compile_flags.txt` | Flags used during development (`-O2 -std=c99 -Wall -Wextra ...`)       |
+| `compile_flags.txt` | Flags used during development (`-O2 -std=c99 -Wall -Wextra`)           |
 | `LICENSE`         | MIT license                                                              |
 
 ## Usage
