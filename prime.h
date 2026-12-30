@@ -326,11 +326,8 @@ static inline uint64_t phi_val(uint64_t x, uint32_t a, const uint32_t* primes_cb
     uint64_t key = (((uint64_t)a + 1) << 46) | (x & ((1ULL << 46) - 1));
     uint64_t v = 0;
     if (map_get(&g_phi_map, key, &v)) return v;
-    uint64_t prev = phi_val(x, a - 1, primes_cbrt);
-    uint32_t p_a = primes_cbrt[a - 1];
-    uint64_t xp = x / p_a;
-    uint64_t sub = (xp == 0) ? 0 : phi_val(xp, a - 1, primes_cbrt);
-    uint64_t result = prev - sub;
+    uint64_t xp = x / primes_cbrt[a - 1];
+    uint64_t result = phi_val(x, a - 1, primes_cbrt) - ((xp == 0) ? 0 : phi_val(xp, a - 1, primes_cbrt));
     map_put(&g_phi_map, key, result);
     return result;
 }
@@ -362,8 +359,6 @@ static inline uint64_t pi_global(uint64_t x)
         const uint32_t* primes_sqrt = cached_primes((uint32_t)x_sqrt, &n_sqrt);
         if (primes_sqrt == NULL) return 0;
 
-        uint64_t phi = phi_val(x, a, primes_cbrt);
-
         uint64_t sum = 0;
         for (uint32_t j = a; j < n_sqrt; ++j)
         {
@@ -372,7 +367,7 @@ static inline uint64_t pi_global(uint64_t x)
             if (p == 0) return 0;
             sum += p - j;
         }
-        result = phi + a - 1 - sum;
+        result = phi_val(x, a, primes_cbrt) + a - 1 - sum;
     }
     if (g_pi_map != NULL) map_put(g_pi_map, x, result);
     return result;
@@ -409,8 +404,7 @@ static inline uint64_t nth_prime_upper(uint64_t n)
 {
     if (n < 6) return 15;
     double ln = log((double)n);
-    double ln_ln = (ln > 1.0) ? log(ln) : 1.0;
-    return (uint64_t)((double)n * (ln + ln_ln) * 1.5) + 16;
+    return (uint64_t)((double)n * (ln + ((ln > 1.0) ? log(ln) : 1.0)) * 1.5) + 16;
 }
 
 static inline uint64_t nth_prime(uint64_t n)
@@ -421,8 +415,7 @@ static inline uint64_t nth_prime(uint64_t n)
 
     uint64_t lo = 1;
     double ln = log((double)n);
-    double ln_ln = (ln > 1.0) ? log(ln) : 1.0;
-    double bound = (double)n * (ln + ln_ln) * 1.5 + 16;
+    double bound = (double)n * (ln + ((ln > 1.0) ? log(ln) : 1.0)) * 1.5 + 16;
     uint64_t high = (uint64_t)bound;
     if (n < 6) high = 1000;
 
@@ -430,10 +423,8 @@ static inline uint64_t nth_prime(uint64_t n)
     {
         uint64_t mid = lo + (uint64_t)((high - lo) * 0.5);
         uint64_t p = pi_global(mid);
-        if (p < n)
-            lo = mid;
-        else
-            high = mid;
+        if (p < n) lo = mid;
+        else high = mid;
     }
     uint64_t ans = high;
     reset_pi_cache();

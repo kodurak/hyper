@@ -123,10 +123,8 @@ static inline long double fib(long double x)
     }
 
     // Fractional argument: Binet's formula, continued off the integers.
-    long double r = (powl(1.61803398874989484820458683436563812L, x) -
-                     cosl(3.14159265358979323846264338327950288L * x) * powl(1.61803398874989484820458683436563812L, -x)) *
-                    0.447213595499957939281834733746255247L;
-    return r;
+    return (powl(1.61803398874989484820458683436563812L, x) - cosl(3.14159265358979323846264338327950288L * x)
+                * powl(1.61803398874989484820458683436563812L, -x)) * 0.447213595499957939281834733746255247L;
 }
 
 static inline long double fibonorial(long double x)
@@ -305,7 +303,6 @@ static inline long double primorial(long double x)
         return prod;
     }
 
-    long double frac = x - floorl(x);
     uint32_t n0 = (uint32_t)floorl(x);
 
     uint32_t c0 = 0;
@@ -327,7 +324,7 @@ static inline long double primorial(long double x)
     }
 
     if (lo <= 0.0L || hi <= 0.0L) return NAN;
-    return lo * powl(hi / lo, frac);
+    return lo * powl(hi / lo, x - floorl(x));
 }
 
 static inline bool primorial_overflows(uint64_t n)
@@ -500,13 +497,12 @@ static inline cplx_t lngamma_c(cplx_t z)
     if (z.re > 1.0e15L && z.im == 0.0L) return (cplx_t){ z.re * logl(z.re) - z.re + 0.9189385332046727417803297L, 0.0L };
     if (z.re < 0.5L)
     {
-        cplx_t pz = (cplx_t){ 3.14159265358979323846264338327950288L * z.re, 3.14159265358979323846264338327950288L * z.im };
-        cplx_t s = cx_sin(pz);
+        cplx_t s = cx_sin((cplx_t){ 3.14159265358979323846264338327950288L * z.re
+            , 3.14159265358979323846264338327950288L * z.im });
         if (isnan(s.re) || isnan(s.im) || (s.re == 0.0L && s.im == 0.0L)) return (cplx_t){ NAN, NAN };
         cplx_t ls = cx_log(s);
-        cplx_t one = (cplx_t){ 1.0L - z.re, -z.im };
-        cplx_t other = lngamma_c(one);
-        return (cplx_t){ logl(3.14159265358979323846264338327950288L) - ls.re - other.re, -ls.im - other.im };
+        cplx_t one = lngamma_c((cplx_t){ 1.0L - z.re, -z.im });
+        return (cplx_t){ logl(3.14159265358979323846264338327950288L) - ls.re - one.re, -ls.im - one.im };
     }
     cplx_t acc = (cplx_t){ 0.0L, 0.0L };
     while (z.re < 8.0L)
@@ -516,9 +512,7 @@ static inline cplx_t lngamma_c(cplx_t z)
         acc.im -= l.im;
         z.re += 1.0L;
     }
-    cplx_t lz = cx_log(z);
-    cplx_t w = (cplx_t){ z.re - 0.5L, z.im };
-    cplx_t t = cx_mul(w, lz);
+    cplx_t t = cx_mul((cplx_t){ z.re - 0.5L, z.im }, cx_log(z));
     t.re -= z.re;
     t.im -= z.im;
     t.re += 0.9189385332046727417803297L;
@@ -609,12 +603,10 @@ static inline cplx_t faq_c(cplx_t q, long double n)
     cplx_t ans = (cplx_t){ 1.0L, 0.0L };
     cplx_t one = (cplx_t){ 1.0L, 0.0L };
     cplx_t denom = cx_sub(one, q);
-    cplx_t lq = cx_log(q);
     for (long double k = 1.0L; k <= n; k += 1.0L)
     {
-        cplx_t qk = cx_exp(cx_scale(lq, k));
-        cplx_t num = cx_sub(one, qk);
-        ans = cx_mul(ans, cx_div(num, denom));
+        cplx_t qk = cx_exp(cx_scale(cx_log(q), k));
+        ans = cx_mul(ans, cx_div(cx_sub(one, qk), denom));
         if (isnan(ans.re) || isnan(ans.im) || isinf(ans.re) || isinf(ans.im))
         {
             return (cplx_t){ isinf(ans.re) ? INFINITY : NAN, 0.0L };
@@ -627,11 +619,10 @@ static inline cplx_t fib_c(cplx_t z)
 {
     if (isnan(z.re) || isnan(z.im)) return (cplx_t){ NAN, NAN };
     if (isinf(z.re) || isinf(z.im)) return (cplx_t){ INFINITY, 0.0L };
-    cplx_t pz = cx_pow((cplx_t){ 1.61803398874989484820458683436563812L, 0.0L }, z);
-    cplx_t mz =
-        cx_cos((cplx_t){ 3.14159265358979323846264338327950288L * z.re, 3.14159265358979323846264338327950288L * z.im });
-    cplx_t mn = cx_pow((cplx_t){ 1.61803398874989484820458683436563812L, 0.0L }, cx_scale(z, -1.0L));
-    return cx_scale(cx_sub(pz, cx_mul(mz, mn)), 0.447213595499957939281834733746255247L);
+    return cx_scale(cx_sub(cx_pow((cplx_t){ 1.61803398874989484820458683436563812L, 0.0L }, z)
+        , cx_mul(cx_cos((cplx_t){ 3.14159265358979323846264338327950288L * z.re, 3.14159265358979323846264338327950288L * z.im })
+        , cx_pow((cplx_t){ 1.61803398874989484820458683436563812L, 0.0L }, cx_scale(z, -1.0L))))
+        , 0.447213595499957939281834733746255247L);
 }
 
 static inline cplx_t fibonorial_c(cplx_t z)
@@ -639,12 +630,11 @@ static inline cplx_t fibonorial_c(cplx_t z)
     if (isnan(z.re) || isnan(z.im)) return (cplx_t){ NAN, NAN };
     if (z.im != 0.0L) return (cplx_t){ NAN, NAN };
     if (z.re <= 2.0L) return (cplx_t){ 1.0L, 0.0L };
-    if (isinf(z.re)) return (cplx_t){ INFINITY, 0.0L };
+    if (isinf(z.re) ) return (cplx_t){ INFINITY, 0.0L };
     cplx_t ans = (cplx_t){ 1.0L, 0.0L };
     while (z.re > 2.0L)
     {
-        cplx_t f = fib_c((cplx_t){ z.re, 0.0L });
-        ans = cx_mul(ans, f);
+        ans = cx_mul(ans, fib_c((cplx_t){ z.re, 0.0L }));
         if (isnan(ans.re) || isnan(ans.im) || isinf(ans.re) || isinf(ans.im))
         {
             return (cplx_t){ isinf(ans.re) ? INFINITY : NAN, 0.0L };
@@ -674,7 +664,7 @@ static inline cplx_t cli2(cplx_t w)
 
         cplx_t sum = (cplx_t){ 0.0L, 0.0L };
         cplx_t wk = w;
-        for (int32_t k = 1; k <= 6000; ++k)
+        for (int16_t k = 1; k <= 6000; ++k)
         {
             long double inv_k2 = 1.0L / ((long double)k * (long double)k);
             sum.re += wk.re * inv_k2;
@@ -723,12 +713,10 @@ static inline cplx_t lnhfac_c(cplx_t z)
         cplx_t two_z_plus_1 = (cplx_t){ 2.0L * z.re + 1.0L, 2.0L * z.im };
         cplx_t term_gamma = cx_mul(two_z_plus_1, lngamma_c(z_plus_1));
 
-        cplx_t neg_z = (cplx_t){ -z.re, -z.im };
-        cplx_t term_log = cx_mul(cx_mul(z, z_plus_1), cx_log(neg_z));
+        cplx_t term_log = cx_mul(cx_mul(z, z_plus_1), cx_log((cplx_t){ -z.re, -z.im }));
 
-        cplx_t exponent =
-            (cplx_t){ -6.28318530717958647692528676655900576L * s * z.im, 6.28318530717958647692528676655900576L * s * z.re };
-        cplx_t li2 = cli2(cx_exp(exponent));
+        cplx_t li2 = cli2(cx_exp((cplx_t){ -6.28318530717958647692528676655900576L * s * z.im
+            , 6.28318530717958647692528676655900576L * s * z.re }));
 
         long double inv_2pi = s / 6.28318530717958647692528676655900576L;
         cplx_t term_li2 = (cplx_t){ li2.im * inv_2pi, -li2.re * inv_2pi };
@@ -749,8 +737,7 @@ static inline cplx_t lnhfac_c(cplx_t z)
     }
 
     cplx_t zz = cx_mul(z, z);
-    cplx_t poly = (cplx_t){ 0.5L * (zz.re + z.re) + (1.0L / 12.0L), 0.5L * (zz.im + z.im) };
-    cplx_t res = cx_mul(poly, cx_log(z));
+    cplx_t res = cx_mul((cplx_t){ 0.5L * (zz.re + z.re) + (1.0L / 12.0L), 0.5L * (zz.im + z.im) }, cx_log(z));
     res.re += -0.25L * zz.re + 0.248754477033784262547252993576113947L;
     res.im += -0.25L * zz.im;
 
@@ -774,7 +761,7 @@ static inline cplx_t hfac_c(cplx_t z)
 
     cplx_t l = lnhfac_c(z);
     if (isnan(l.re) || isnan(l.im)) return (cplx_t){ NAN, NAN };
-    if (l.re > logl(LDBL_MAX)) return (cplx_t){ INFINITY, 0.0L };
+    if (l.re >  logl(LDBL_MAX)) return (cplx_t){ INFINITY, 0.0L };
     if (l.re < -logl(LDBL_MAX)) return (cplx_t){ 0.0L, 0.0L };
     return cx_exp(l);
 }
